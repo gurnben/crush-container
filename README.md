@@ -1,78 +1,78 @@
 # Crush Container
 
-Init container image that packages the [Crush](https://github.com/charmbracelet/crush) CLI binary for use in Kubernetes pods. Used by KubeOpenCode to inject Crush into task pods via a shared `/tools` volume.
+Standalone container image packaging the [Crush](https://github.com/charmbracelet/crush) CLI for use in Kubernetes agent pods.
 
-## How It Works
+## Modes
 
-1. The init container starts and runs `entrypoint.sh`
-2. The entrypoint copies the Crush binary from `/crush` to `/tools/crush`
-3. The work container then executes `/tools/crush run "prompt"`
+### Standalone (default)
 
-## Building
-
-```bash
-make build CRUSH_VERSION=0.56.0
-```
-
-The image is tagged as both `ghcr.io/gurnben/crush-container:0.56.0` and `ghcr.io/gurnben/crush-container:latest`.
-
-To build and push:
-
-```bash
-make build-push CRUSH_VERSION=0.56.0
-```
-
-## Usage in a KubeOpenCode Agent
-
-Set `agentImage` to this container image in your Agent spec:
+Crush is on `PATH` at `/usr/local/bin/crush`. Use this mode when the container runs directly as a session pod:
 
 ```yaml
-apiVersion: kubeopencode.io/v1alpha1
-kind: Agent
-metadata:
-  name: crush-agent
-spec:
-  agentImage: ghcr.io/gurnben/crush-container:0.56.0
-  executorImage: ghcr.io/kubeopencode/kubeopencode-agent-devbox:latest
-  command:
-    - /tools/crush
-    - run
-    - --yolo
-    - "implement the feature described in the issue"
+containers:
+  - name: crush
+    image: ghcr.io/gurnben/crush-container:latest
+    command: ["crush", "run", "--yolo", "implement the feature"]
+    env:
+      - name: ANTHROPIC_API_KEY
+        valueFrom:
+          secretKeyRef:
+            name: crush-secret
+            key: ANTHROPIC_API_KEY
 ```
 
-The operator will configure the init container and shared volume automatically. At pod startup:
+The default entrypoint command is `sleep infinity` — suitable for TUI-mode sessions where a user connects via `kubectl exec` or xterm.js.
+
+### Init Container
+
+Set `INIT_MODE=1` to copy the crush binary to a shared volume and exit:
 
 ```yaml
 initContainers:
   - name: crush-init
-    image: ghcr.io/gurnben/crush-container:0.56.0
+    image: ghcr.io/gurnben/crush-container:latest
+    env:
+      - name: INIT_MODE
+        value: "1"
     volumeMounts:
       - name: tools
         mountPath: /tools
 containers:
   - name: agent
-    image: ghcr.io/kubeopencode/kubeopencode-agent-devbox:latest
+    image: your-dev-image:latest
     command: ["/tools/crush", "run", "--yolo", "..."]
     volumeMounts:
       - name: tools
         mountPath: /tools
 ```
 
+## Building
+
+```bash
+make build CRUSH_VERSION=0.57.0
+make test
+make push
+```
+
+## Included Tools
+
+| Tool | Purpose |
+|------|----------|
+| `crush` | Charmbracelet Crush CLI agent |
+| `git` | Version control |
+| `ssh` | SSH client for git over SSH |
+| `ca-certificates` | TLS root certificates |
+
 ## Environment Variables
 
-| Variable    | Default  | Description                        |
-|-------------|----------|------------------------------------|
-| `TOOLS_DIR` | `/tools` | Target directory for the binary    |
-| `CRUSH_BIN` | `crush`  | Name of the binary in `TOOLS_DIR`  |
-
-## Updating Crush Version
-
-1. Check the latest release at https://github.com/charmbracelet/crush/releases
-2. Build with the new version: `make build CRUSH_VERSION=<new-version>`
-3. Push: `make push CRUSH_VERSION=<new-version>`
-4. Update the Agent spec to reference the new image tag
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `INIT_MODE` | _(unset)_ | Set to `1` for init-container mode |
+| `TOOLS_DIR` | `/tools` | Target directory in init mode |
+| `CRUSH_BIN` | `crush` | Binary name in init mode |
+| `CRUSH_DISABLE_METRICS` | `1` | Disable Crush telemetry |
+| `DO_NOT_TRACK` | `1` | Respect Do Not Track convention |
 
 ## Architecture Support
 
-Supports `amd64` and `arm64` via Docker's `TARGETARCH` build argument. Crush is built with `CGO_ENABLED=0` so the binary is fully static with no glibc dependency.
+Supports `amd64` and `arm64` via Docker's `TARGETARCH` build argument. Crush is built with `CGO_ENABLED=0` — fully static, no glibc dependency.

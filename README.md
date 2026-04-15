@@ -1,6 +1,6 @@
 # Crush Container
 
-Standalone container image packaging the [Crush](https://github.com/charmbracelet/crush) CLI for use in Kubernetes agent pods.
+Standalone container image packaging the [Crush](https://github.com/charmbracelet/crush) CLI on **Red Hat UBI 9 Minimal** for use in Kubernetes agent pods.
 
 ## Modes
 
@@ -53,6 +53,10 @@ make build CRUSH_VERSION=0.57.0
 make test
 make push
 ```
+
+## Base Image
+
+**Red Hat UBI 9 Minimal** (`registry.access.redhat.com/ubi9/ubi-minimal`) — freely redistributable, FIPS-capable, and compatible with OpenShift and RHEL-based clusters.
 
 ## Included Tools
 

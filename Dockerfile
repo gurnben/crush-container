@@ -1,49 +1,28 @@
 # Crush Agent Container
 #
-# Standalone container image with the Crush CLI for use as a Kubernetes
-# session pod in agent orchestrators (agent-swarm/swarmer, etc.).
+# Standalone container image with the Crush CLI built on Red Hat UBI 9
+# for use as a Kubernetes session pod in agent orchestrators.
 #
 # Modes:
 #   Standalone (default):  crush is on PATH; run any crush command directly.
 #   Init container:        Set INIT_MODE=1 to copy the binary to /tools/crush.
 #
-# Usage:
-#   # Standalone — as a session pod:
-#   containers:
-#     - name: crush
-#       image: ghcr.io/gurnben/crush-container:latest
-#       command: ["crush", "run", "--yolo", "implement the feature"]
-#
-#   # Init container — inject binary into a shared volume:
-#   initContainers:
-#     - name: crush-init
-#       image: ghcr.io/gurnben/crush-container:latest
-#       env:
-#         - name: INIT_MODE
-#           value: "1"
-#       volumeMounts:
-#         - name: tools
-#           mountPath: /tools
-#
 # Build:
 #   docker build --build-arg CRUSH_VERSION=0.57.0 -t crush:latest .
 
-FROM debian:bookworm-slim
+FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
 
 ARG CRUSH_VERSION
 LABEL org.opencontainers.image.title="crush-container" \
-      org.opencontainers.image.description="Crush CLI agent container" \
+      org.opencontainers.image.description="Crush CLI agent container (UBI 9)" \
       org.opencontainers.image.source="https://github.com/gurnben/crush-container" \
       org.opencontainers.image.version="${CRUSH_VERSION}"
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates \
-        curl \
-        git \
-        openssh-client \
-    && rm -rf /var/lib/apt/lists/*
+RUN microdnf install -y --nodocs \
+        tar gzip git openssh-clients ca-certificates findutils \
+    && microdnf clean all
 
-ARG TARGETARCH
+ARG TARGETARCH=amd64
 RUN set -ex; \
     case "${TARGETARCH}" in \
         amd64)  ARCH="x86_64" ;; \
@@ -58,9 +37,7 @@ RUN set -ex; \
     chmod +x /usr/local/bin/crush; \
     crush --version
 
-RUN apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
-
-RUN mkdir -p /root/.config/crush /root/.local/share/crush
+RUN mkdir -p /root/.config/crush /root/.local/share/crush /workspace
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

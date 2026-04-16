@@ -33,7 +33,8 @@ RUN set -ex; \
     URL="https://github.com/charmbracelet/crush/releases/download/v${CRUSH_VERSION}/${FILENAME}"; \
     echo "Downloading Crush v${CRUSH_VERSION} for ${ARCH}..."; \
     curl --retry 5 --retry-delay 3 --retry-all-errors -fsSL "${URL}" \
-        | tar -xz -C /usr/local/bin crush; \
+        | tar -xz --strip-components=1 -C /usr/local/bin \
+            "crush_${CRUSH_VERSION}_Linux_${ARCH}/crush"; \
     chmod +x /usr/local/bin/crush; \
     crush --version
 

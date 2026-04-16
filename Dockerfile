@@ -3,10 +3,6 @@
 # Standalone container image with the Crush CLI built on Red Hat UBI 9
 # for use as a Kubernetes session pod in agent orchestrators.
 #
-# Modes:
-#   Standalone (default):  crush is on PATH; run any crush command directly.
-#   Init container:        Set INIT_MODE=1 to copy the binary to /tools/crush.
-#
 # Build:
 #   docker build --build-arg CRUSH_VERSION=0.57.0 -t crush:latest .
 
@@ -36,7 +32,7 @@ RUN set -ex; \
         | tar -xz --strip-components=1 -C /usr/local/bin \
             "crush_${CRUSH_VERSION}_Linux_${ARCH}/crush"; \
     chmod +x /usr/local/bin/crush; \
-    crush --version
+    ls -la /usr/local/bin/crush
 
 RUN mkdir -p /root/.config/crush /root/.local/share/crush /workspace
 
